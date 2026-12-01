@@ -1,0 +1,7 @@
+{
+  "name": "nodoze",
+  "version": "0.2.0",
+  "description": "Keeps your Mac from idle-sleeping while Claude Code is working, then lets it sleep. Uses macOS caffeinate: no root, no sudoers, no settings edits.",
+  "license": "MIT",
+  "repository": "https://github.com/Dhruv-Sharma29/NoDoze"
+}

@@ -1,0 +1,7 @@
+{
+  "name": "nodoze-local",
+  "owner": { "name": "local" },
+  "plugins": [
+    { "name": "nodoze", "source": "./", "description": "Keep the Mac awake while Claude Code works, without root." }
+  ]
+}
