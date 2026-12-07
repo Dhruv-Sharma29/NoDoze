@@ -13,7 +13,7 @@
 ## Next
 
 ### N1 — Live-verify Codex, agy and Cursor in their interactive apps *(SHOULD, before calling them supported)*
-For each agent: connect, run a session, confirm the lock appears and disappears ([05](05-testing.md) § To verify an agent live). If an event name is wrong, fix it in `Agent.all` and add the finding to [08](08-implementation-notes.md). Codex and agy already pass headless runs (2026-12-07). **Done when** all three rows in the manual-check table have a date and a pass.
+For each agent: connect, run a session, confirm the lock appears and disappears ([05](05-testing.md) § To verify an agent live). If an event name is wrong, fix it in `Agent.all` and add the finding to [08](08-implementation-notes.md). Codex and agy already pass headless runs (2026-12-07), and Codex in the ChatGPT app held a lock live; its release is still to confirm. **Done when** all three rows in the manual-check table have a date and a pass.
 
 ### N2 — Long single tool calls *(SHOULD)*
 No hook fires during one long command, so a build longer than the idle timeout can let the Mac sleep ([07](07-risks.md) § L1). The best option is the agents' own "tool finished" events (`PostToolUse`), which shrink but don't close the gap. Watching the agent's child processes would close it, but brings in heuristics. **Done when** a 30-minute `sleep 1800` tool call under a 15-minute timeout keeps the Mac awake, with no root and no polling daemon.

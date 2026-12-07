@@ -16,7 +16,7 @@ The whole engine is a 140-line shell script around macOS's built-in `caffeinate`
 > **Status (2026-12-07):**
 > - The script, the Claude Code plugin and the menu bar app work and are tested: 27 script checks and 20 app checks pass (`./test.sh`, `NoDoze --self-test`).
 > - **Verified live:** Claude Code in the Claude app's Code tab holds a lock while it works, seen in the app panel and in `nodoze.sh status`.
-> - **Verified headless:** Codex (`codex exec`) and agy (`agy -p`) hold a lock during a turn and release it on `Stop`. Not yet checked in their interactive TUIs or desktop apps.
+> - **Verified headless:** Codex (`codex exec`) and agy (`agy -p`) hold a lock during a turn and release it on `Stop`. Codex in the ChatGPT app also holds a lock live; its release at turn end, the Codex terminal UI and agy's interactive mode are not yet checked.
 > - **Not yet verified live:** Cursor. Its hooks are wired to the event names in its installed hook format, but no real session has run against it yet.
 >
 > Details: [docs/README.md § Status](docs/README.md#status).
