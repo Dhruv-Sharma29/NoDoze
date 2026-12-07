@@ -215,6 +215,24 @@ enum ClaudeCLI {
                     : "Install failed: \(r.output.suffix(200))"
     }
 
+    /// Where Claude keeps its copy of the plugin, from installed_plugins.json.
+    static func installPath() -> URL? {
+        let file = home.appendingPathComponent(".claude/plugins/installed_plugins.json")
+        guard let data = try? Data(contentsOf: file),
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let entries = (root["plugins"] as? [String: Any])?["nodoze@nodoze-local"] as? [[String: Any]],
+              let path = entries.first?["installPath"] as? String else { return nil }
+        return URL(fileURLWithPath: path)
+    }
+
+    /// The plugin runs its own copy of nodoze.sh from Claude's cache, so an app update doesn't
+    /// reach Claude Code sessions until the plugin is reinstalled. Compares the files that matter.
+    static func isStale(installed: URL, bundled: URL) -> Bool {
+        ["skills/nodoze/nodoze.sh", "hooks/hooks.json", "skills/nodoze/SKILL.md", ".claude-plugin/plugin.json"].contains {
+            (try? Data(contentsOf: installed.appendingPathComponent($0))) != (try? Data(contentsOf: bundled.appendingPathComponent($0)))
+        }
+    }
+
     static func uninstall(_ claude: URL) -> String {
         let r = run(claude, ["plugin", "uninstall", "nodoze@nodoze-local"])
         _ = run(claude, ["plugin", "marketplace", "remove", "nodoze-local"])
@@ -333,6 +351,7 @@ final class Model: ObservableObject {
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? "") ?? 900
         idleMinutes = max(1, secs / 60)
         refresh()
+        updateClaudePluginIfStale()
         timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.refresh() }
         }
@@ -391,6 +410,27 @@ final class Model: ObservableObject {
             await MainActor.run {
                 self.claudeBusy = false
                 self.message = result
+                self.refresh()
+            }
+        }
+    }
+
+    /// At launch: if the installed Claude Code plugin differs from the one in this app, reinstall it.
+    /// `claude plugin update` only acts on a version change, so this uninstalls and installs.
+    func updateClaudePluginIfStale() {
+        guard let bundled = Bundle.main.resourceURL?.appendingPathComponent("plugin"),
+              let installed = ClaudeCLI.installPath(),
+              ClaudeCLI.isStale(installed: installed, bundled: bundled),
+              let claude = ClaudeCLI.find() else { return }
+        claudeBusy = true
+        Task.detached {
+            _ = ClaudeCLI.uninstall(claude)
+            let result = ClaudeCLI.install(claude)
+            let ok = ClaudeCLI.installPath().map { !ClaudeCLI.isStale(installed: $0, bundled: bundled) } ?? false
+            await MainActor.run {
+                self.claudeBusy = false
+                self.message = ok ? "Updated the Claude Code plugin to match this version of NoDoze. Running sessions pick it up on their next restart."
+                                  : "Couldn't update the Claude Code plugin: \(result) Try Uninstall, then Install."
                 self.refresh()
             }
         }
@@ -773,6 +813,16 @@ enum SelfTest {
         check(LidMode.sudoersLine("a b") == nil && LidMode.sudoersLine("x'; rm -rf /") == nil && LidMode.sudoersLine("") == nil,
               "refused unsafe usernames")
         check(LidMode.script(on: true, user: "dhruv")?.contains("visudo -cf") == true, "install checks with visudo")
+
+        // A Claude Code plugin copy is stale when any file that matters differs or is missing.
+        let inst = dir.appendingPathComponent("inst"), bund = dir.appendingPathComponent("bund")
+        for d in [inst, bund] {
+            try! FileManager.default.createDirectory(at: d.appendingPathComponent("skills/nodoze"), withIntermediateDirectories: true)
+            try! "v1".write(to: d.appendingPathComponent("skills/nodoze/nodoze.sh"), atomically: true, encoding: .utf8)
+        }
+        check(!ClaudeCLI.isStale(installed: inst, bundled: bund), "same plugin copy is current")
+        try! "v2".write(to: bund.appendingPathComponent("skills/nodoze/nodoze.sh"), atomically: true, encoding: .utf8)
+        check(ClaudeCLI.isStale(installed: inst, bundled: bund), "changed script makes it stale")
 
         // Locks that would look the same get numbers; distinct folders don't.
         let n = Lock.numbered([Lock(agent: "claude", session: "a", elapsed: "", folder: "x"),

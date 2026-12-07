@@ -29,6 +29,8 @@ Clicking the menu bar cup opens a small panel that answers one question: is some
 | General | **Release after idle**: 5, 15, 30 or 60 min, written to `~/.nodoze/idle-seconds`. **Open at login**. **Lid-closed mode**: installs or removes the sudoers rule behind the macOS admin dialog ([02](02-security-model.md) § Lid-closed mode). **How it protects your Mac** expands to the battery, Low Power Mode and heat limits. |
 | Last result | The outcome of the last Connect, Install or toggle, at the bottom |
 
+**Keeping the Claude Code plugin current.** The plugin runs its own copy of `nodoze.sh` from Claude's plugin cache. At launch, if that copy differs from the one in the app, the app reinstalls the plugin and says so under Last result. Running sessions pick up the new hooks when they restart.
+
 It's a SwiftUI `Window` scene opened with `openWindow`, not the `Settings` scene: `showSettingsWindow:` no longer opens a `Settings` scene from macOS 14, and `SettingsLink` needs 14. The app targets 13.
 
 The screenshots come from `NoDoze --snapshot` against real state. The Coding and nodoze Claude Code rows are live sessions; the agy and api-server rows are hook calls run by hand for the picture. The idle shot uses an empty state folder (`NODOZE_DIR`).

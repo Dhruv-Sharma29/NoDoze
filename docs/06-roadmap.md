@@ -7,7 +7,7 @@
 | M1 Engine | Charter MUSTs 2–5 hold | `./test.sh`: 16/16 |
 | M2 Claude Code plugin | Validates; holds a lock in a live session, including the Claude app Code tab | `claude plugin validate .`; [05](05-testing.md) § Manual checks |
 | M3 Multi-agent | Codex, agy and Cursor wired through one engine; Cursor's and agy's id fields handled | `test.sh` Cursor and agy checks; [03](03-agent-integrations.md) |
-| M4 Menu bar app | Status, holds, idle timeout, Install / Connect with backup and refusal | `--self-test`: 22/22; screenshots in [images](images/) |
+| M4 Menu bar app | Status, holds, idle timeout, Install / Connect with backup and refusal | `--self-test`: 24/24; screenshots in [images](images/) |
 | M5 Identity | App icon, matching menu bar glyph with a state signal | `assets/`, `MenuIcon` |
 
 ## Next

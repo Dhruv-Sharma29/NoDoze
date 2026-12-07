@@ -142,7 +142,7 @@ File and line references for each row: [docs/02](docs/02-security-model.md).
 
 ```bash
 ./test.sh                                              # 27 checks on nodoze.sh, about 10 s
-build/NoDoze.app/Contents/MacOS/NoDoze --self-test     # 22 checks: config-file editing, the sudoers rule, lock rows
+build/NoDoze.app/Contents/MacOS/NoDoze --self-test     # 24 checks: config-file editing, the sudoers rule, lock rows, plugin staleness
 ```
 
 Neither test needs sudo or touches your real agent configs or power settings: lid-closed mode is tested against a fake `pmset`. What they cover, and what is still verified only by hand: [docs/05](docs/05-testing.md).
