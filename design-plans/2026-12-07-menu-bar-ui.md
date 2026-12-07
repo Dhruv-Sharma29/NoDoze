@@ -117,6 +117,7 @@ Idle: the first line reads "Mac sleeps normally", and the lock rows and the rele
    - Problem: steam is the only state difference. In `menu-glyphs.png` at 1×, the steam is three thin strokes about 5 pt tall.
    - Change: prototype two options at 1× and 2× on light and dark bars: (a) heavier, taller steam; (b) a filled cup when awake and an outline cup when idle. Pick one by looking at real menu bars, not by argument.
    - Preserve: template image, accessibility descriptions, the cup.
+   - Prototype (2026-12-07): `glyph-prototype.swift` renders today's glyph and three variants at 2× on light and dark bars next to system symbols (`images/glyph-options.png`). A: bolder, taller steam. B: outline cup when idle, filled with steam when awake. C: both. Bolder steam crowds at 18 pt; the outline/filled change is the biggest silhouette difference and follows the SF Symbols habit of fill for "on". Recommended: **B**. The user chose B, and it shipped in `MenuIcon` the same day.
 
 ## Scope
 
@@ -143,7 +144,7 @@ After acceptance and validation, rewrite `docs/04-menu-bar-app.md` § The panel 
 
 ## Decisions (2026-12-07)
 
-The user chose **Option B, the trimmed panel**, after comparing mockups (`images/menu-bar-options-*.png`). Phase 1 was built that way: the panel keeps `.window` style with only state, locks, Keep Awake For, Let Mac Sleep Now, Settings… and Quit, and a `Window` scene (not `Settings`, see below) holds the rest. macOS 13 stays the minimum. Items 6, 7, 8, 9 and 10 came along with the new views. Item 5 (folder per lock) followed the same day. 8a (Codex "Needs approval") followed too. Still open: Phase 4. See `docs/08-implementation-notes.md` § 13.
+The user chose **Option B, the trimmed panel**, after comparing mockups (`images/menu-bar-options-*.png`). Phase 1 was built that way: the panel keeps `.window` style with only state, locks, Keep Awake For, Let Mac Sleep Now, Settings… and Quit, and a `Window` scene (not `Settings`, see below) holds the rest. macOS 13 stays the minimum. Items 6, 7, 8, 9 and 10 came along with the new views. Item 5 (folder per lock) followed the same day. 8a (Codex "Needs approval") followed too. Phase 4 followed with variant B (outline when idle). Nothing in this plan is open. See `docs/08-implementation-notes.md` § 13.
 
 Original questions:
 

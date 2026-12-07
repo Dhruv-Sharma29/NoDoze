@@ -61,4 +61,4 @@ NoDoze is done for a release when all of these hold:
    - only NoDoze's entries change
    - an unparseable file is left byte for byte (`NoDoze --self-test`)
 7. **SHOULD:** Each supported agent verified in a live session ([05](05-testing.md)). Done for Claude Code; Codex and agy verified headless; Cursor is open.
-8. **SHOULD:** The menu bar shows the state at a glance (steam means a lock is held) and works in light and dark mode.
+8. **SHOULD:** The menu bar shows the state at a glance (a filled, steaming cup means a lock is held; an outline means idle) and works in light and dark mode.

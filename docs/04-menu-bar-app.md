@@ -40,9 +40,9 @@ The app refreshes every 5 seconds by running `nodoze.sh status`, plus `nodoze.sh
 ## The icon
 
 - **App icon** (`assets/icon.svg`): a cream cup and saucer with steam, on a caramel tile in the standard macOS icon shape (an 824 pt body on a 1024 canvas). `assets/make-icon.sh` renders it to a transparent `icon.png` and builds `AppIcon.icns`. AppKit's SVG renderer skips SVG filters, so the tile shadow is added in `make-icon.swift` ([08](08-implementation-notes.md) § 9).
-<img src="images/menu-glyphs.png" width="390" alt="Menu bar glyphs at 18 pt and enlarged, on light and dark menu bars: a cup without steam (idle) and with steam (keeping awake)">
+<img src="images/menu-glyphs.png" width="390" alt="Menu bar glyphs at 18 pt and enlarged, on light and dark menu bars: an outline cup (idle) and a filled cup with steam (keeping awake)">
 
-- **Menu bar glyph** (`MenuIcon` in `app/NoDoze.swift`): the same cup, drawn as a one-color template image on a 36-unit grid and shown at 18 pt. macOS tints it for light menu bars, dark menu bars and colored wallpapers. **Steam appears only while a lock is held**, so the menu bar shows the state without opening the panel. Each state has an accessibility description.
+- **Menu bar glyph** (`MenuIcon` in `app/NoDoze.swift`): the same cup, drawn as a one-color template image on a 36-unit grid and shown at 18 pt. macOS tints it for light menu bars, dark menu bars and colored wallpapers. **Idle, the cup is an outline; while a lock is held, it is filled and steaming**, so the whole silhouette changes and the state reads at a glance without opening the panel. The outline is inset by half its stroke so both cups are the same size. Chosen from four prototypes in `design-plans/images/glyph-options.png`; thin steam alone was easy to miss at 18 pt. Each state has an accessibility description.
 
 ## Building
 

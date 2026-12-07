@@ -65,9 +65,11 @@ These need a real agent or the real menu bar, so they're recorded here with date
 | — | Codex and agy interactive sessions (TUI / desktop app) | **Not done [verify]** |
 | 2026-12-07 | Lid-closed mode on real hardware (rule installed, on AC): `pmset -g` with Claude Code locks held, then after `stop-all` | `SleepDisabled 1` with a `lid-guard` running; `SleepDisabled 0` once no lock was left |
 | 2026-12-07 | Panel and Settings window, new build in `/Applications`: open the panel, click **Settings…** | Window opens in front at full height; lock times read "< 1 min", "2 min". Rendered in light and dark with `--snapshot` ([images](images/)) |
-| 2026-12-07 | Folder per lock: Claude Code plugin 0.2.0, live Claude app Code-tab sessions | `status` shows `nodoze` and `Coding` in the 5th column, from the hook's `cwd`. Codex, agy and Cursor folders are tested with sample payloads only **[verify]** |
+| 2026-12-07 | Folder per lock: Claude Code plugin 0.2.0, live Claude app Code-tab sessions | `status` shows `nodoze` and `Coding` in the 5th column, from the hook's `cwd`. agy and Cursor folders are tested with sample payloads only **[verify]**; Codex is confirmed below |
 | 2026-12-07 | Plugin auto-refresh: a line appended to the cached `SKILL.md`, then the app relaunched | Reinstalled within 3 s, all four files match, plugin enabled, this session's hooks still take locks. A second launch with a current plugin left it alone (`installedAt` unchanged) |
 | 2026-12-07 | Codex approval status against this Mac's real `config.toml` (all five NoDoze hooks approved) | Settings shows "Connected"; a separate Python check of the same keys agrees. The "Needs approval" state is covered by the self-test only |
+| 2026-12-07 | Codex in the ChatGPT app, live session after the folder change | `status` shows folder `i-re-ran-all-23-unit`: the hook's `cwd`, the per-chat folder `~/Documents/Codex/<date>/<chat>` |
+| 2026-12-07 | New menu bar glyph in the real menu bar, locks held | Filled, steaming cup; idle outline seen only in `--snapshot` |
 | — | Lid closed on battery with an agent working; the Settings toggle's admin dialog | **Not done [verify]** |
 | — | Cursor live session | **Not done [verify]** |
 | — | Open at Login on an ad-hoc-signed build | **Not done [verify]** |

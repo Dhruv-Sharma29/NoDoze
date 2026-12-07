@@ -497,7 +497,7 @@ final class Model: ObservableObject {
     }
 }
 
-// MARK: - Menu bar glyph (the app logo as a one-color template; steam = keeping awake)
+// MARK: - Menu bar glyph (the app logo as a one-color template; filled with steam = keeping awake, outline = idle)
 
 enum MenuIcon {
     static let awake = make(steaming: true)
@@ -511,22 +511,25 @@ enum MenuIcon {
             t.concat()
             NSColor.black.set()
 
-            let cup = NSBezierPath()
-            cup.move(to: NSPoint(x: 5, y: 14))
-            cup.line(to: NSPoint(x: 27, y: 14))
-            cup.line(to: NSPoint(x: 27, y: 19))
-            cup.curve(to: NSPoint(x: 16, y: 30), controlPoint1: NSPoint(x: 27, y: 26), controlPoint2: NSPoint(x: 23, y: 30))
-            cup.curve(to: NSPoint(x: 5, y: 19), controlPoint1: NSPoint(x: 9, y: 30), controlPoint2: NSPoint(x: 5, y: 26))
-            cup.close()
-            cup.fill()
-
-            NSBezierPath(ovalIn: NSRect(x: 1.5, y: 31, width: 29, height: 4)).fill()  // saucer
-
             func stroke(_ path: NSBezierPath) {
                 path.lineWidth = 2.6
                 path.lineCapStyle = .round
+                path.lineJoinStyle = .round
                 path.stroke()
             }
+            // Awake: a filled cup. Idle: an outline, inset by half the stroke so both are the same size.
+            let i: CGFloat = steaming ? 0 : 1.3
+            let cup = NSBezierPath()
+            cup.move(to: NSPoint(x: 5 + i, y: 14 + i))
+            cup.line(to: NSPoint(x: 27 - i, y: 14 + i))
+            cup.line(to: NSPoint(x: 27 - i, y: 19))
+            cup.curve(to: NSPoint(x: 16, y: 30 - i), controlPoint1: NSPoint(x: 27 - i, y: 26), controlPoint2: NSPoint(x: 23, y: 30 - i))
+            cup.curve(to: NSPoint(x: 5 + i, y: 19), controlPoint1: NSPoint(x: 9, y: 30 - i), controlPoint2: NSPoint(x: 5 + i, y: 26))
+            cup.close()
+            if steaming { cup.fill() } else { stroke(cup) }
+
+            NSBezierPath(ovalIn: NSRect(x: 1.5, y: 31, width: 29, height: 4)).fill()  // saucer
+
             let handle = NSBezierPath()
             handle.move(to: NSPoint(x: 26.5, y: 16.5))
             handle.curve(to: NSPoint(x: 26, y: 26), controlPoint1: NSPoint(x: 33.5, y: 16), controlPoint2: NSPoint(x: 34, y: 26))

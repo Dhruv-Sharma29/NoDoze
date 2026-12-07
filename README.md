@@ -94,7 +94,7 @@ claude plugin install nodoze@nodoze-local
 
 | You want to | Do this |
 | --- | --- |
-| See whether the Mac is being kept awake | Look at the menu bar cup: with steam, an agent is holding a lock; without steam, the Mac sleeps normally. Click it for the list of locks. |
+| See whether the Mac is being kept awake | Look at the menu bar cup: filled and steaming, an agent is holding a lock; an outline, the Mac sleeps normally. Click it for the list of locks. |
 | Let the Mac sleep right now | **Let Mac Sleep Now** in the panel, or ask Claude "let my Mac sleep now" |
 | Keep it awake for a chat or Cowork task | **Keep Awake For** in the panel |
 | Connect an agent, or change how long an idle lock lasts | **Settings…** in the panel: Agents, and **Release after idle** (5, 15, 30 or 60 min) |
