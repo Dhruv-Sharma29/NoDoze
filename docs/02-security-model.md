@@ -6,7 +6,7 @@ NoDoze exists because the most convenient way to build this tool is also an easy
 
 | Input | Comes from | Trusted? | How NoDoze treats it |
 | --- | --- | --- | --- |
-| Hook JSON on stdin | The agent (Claude Code, Codex, Gemini CLI, Cursor) | **No.** It's data. A prompt-injected agent or a buggy hook could send anything. | Reads only `session_id` / `conversation_id` with `plutil`, rejects ids outside `^[A-Za-z0-9_-]{1,128}$`, reads at most 1 MB |
+| Hook JSON on stdin | The agent (Claude Code, Codex, agy, Cursor) | **No.** It's data. A prompt-injected agent or a buggy hook could send anything. | Reads only `session_id` / `conversation_id` / `conversationId` with `plutil`, rejects ids outside `^[A-Za-z0-9_-]{1,128}$`, reads at most 1 MB |
 | Agent name argument | The hook command NoDoze wrote | Partly | Must match `^[a-z]{1,20}$`, or it becomes `agent` |
 | `~/.nodoze/*.pid` contents | Written by NoDoze, but anything running as you can edit them | **No** | Kills a pid only if `ps` reports `/usr/bin/caffeinate` |
 | `~/.nodoze/idle-seconds`, `NODOZE_IDLE_SECONDS` | You or the app | Partly | Must be an integer from 60 to 86400, or it falls back to 900 |

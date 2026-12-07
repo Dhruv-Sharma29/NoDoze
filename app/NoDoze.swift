@@ -41,7 +41,7 @@ func nodoze(_ args: [String]) -> String {
 // MARK: - Agents and their hook files
 
 struct Agent: Identifiable {
-    enum Format { case claudeStyle, cursor }
+    enum Format { case claudeStyle, cursor, agy }
     let id: String          // also the agent name passed to nodoze.sh
     let name: String
     var file: URL
@@ -53,11 +53,14 @@ struct Agent: Identifiable {
     static let all: [Agent] = [
         Agent(id: "codex", name: "Codex", file: home.appendingPathComponent(".codex/hooks.json"),
               format: .claudeStyle,
-              startEvents: [("UserPromptSubmit", nil), ("PreToolUse", ".*")], stopEvents: ["Stop"],
-              note: "Codex asks you to trust the hook the next time it starts."),
-        Agent(id: "gemini", name: "Gemini CLI", file: home.appendingPathComponent(".gemini/settings.json"),
-              format: .claudeStyle,
-              startEvents: [("BeforeAgent", nil), ("BeforeTool", ".*")], stopEvents: ["AfterAgent", "SessionEnd"]),
+              startEvents: [("UserPromptSubmit", nil), ("PreToolUse", ".*")],
+              stopEvents: ["Stop", "Interrupt", "SessionEnd"],
+              note: "Codex skips new hooks until you approve them: run codex in a terminal, type /hooks and trust the NoDoze entries."),
+        // agy reads named hooks from its global customization root; no "hooks" wrapper.
+        Agent(id: "agy", name: "agy", file: home.appendingPathComponent(".gemini/config/hooks.json"),
+              format: .agy,
+              startEvents: [("PreInvocation", nil)], stopEvents: ["Stop"],
+              note: "New agy sessions pick it up."),
         Agent(id: "cursor", name: "Cursor", file: home.appendingPathComponent(".cursor/hooks.json"),
               format: .cursor,
               startEvents: [("beforeSubmitPrompt", nil), ("afterFileEdit", nil), ("afterMCPExecution", nil)],
@@ -114,6 +117,8 @@ enum HookFile {
         switch a.format {
         case .cursor:
             return ["command": cmd]
+        case .agy:
+            return ["type": "command", "command": cmd]
         case .claudeStyle:
             var e: [String: Any] = ["hooks": [["type": "command", "command": cmd]]]
             if let matcher { e["matcher"] = matcher }
@@ -123,6 +128,13 @@ enum HookFile {
 
     static func connect(_ a: Agent) throws {
         var root = try load(a.file)
+        if a.format == .agy {  // one named hook, "nodoze", holding flat handler lists
+            var spec: [String: Any] = [:]
+            for s in a.startEvents { spec[s.event] = [entry(a, "start", matcher: nil)] }
+            for s in a.stopEvents { spec[s] = [entry(a, "stop", matcher: nil)] }
+            root["nodoze"] = spec
+            return try write(root, to: a.file, backup: true)
+        }
         var hooks = root["hooks"] as? [String: Any] ?? [:]
         strip(&hooks)
         func add(_ event: String, _ e: [String: Any]) {
@@ -138,6 +150,10 @@ enum HookFile {
     static func disconnect(_ a: Agent) throws {
         guard FileManager.default.fileExists(atPath: a.file.path) else { return }
         var root = try load(a.file)
+        if a.format == .agy {
+            root["nodoze"] = nil
+            return try write(root, to: a.file, backup: true)
+        }
         var hooks = root["hooks"] as? [String: Any] ?? [:]
         strip(&hooks)
         root["hooks"] = hooks
@@ -215,7 +231,7 @@ struct Lock: Identifiable {
         switch agent {
         case "claude": return "Claude Code"
         case "codex": return "Codex"
-        case "gemini": return "Gemini CLI"
+        case "agy": return "agy"
         case "cursor": return "Cursor"
         case "manual": return "Manual hold"
         default: return agent.capitalized
@@ -638,14 +654,28 @@ enum SelfTest {
         check(((hooks["stop"] as! [Any])[0] as! [String: Any])["command"] as? String == HookFile.command("stop", "cursor"),
               "cursor stop command")
 
+        // agy: a named hook next to the user's own, flat handler lists, no "hooks" wrapper.
+        let agy = agent("agy", "agy.json")
+        try! #"{"theirs":{"Stop":[{"command":"x"}]}}"#.write(to: agy.file, atomically: true, encoding: .utf8)
+        try! HookFile.connect(agy)
+        try! HookFile.connect(agy)
+        root = json(agy.file)
+        let ours = root["nodoze"] as? [String: Any] ?? [:]
+        check(root["theirs"] != nil && root["hooks"] == nil, "agy kept their hook, no hooks wrapper")
+        check(Set(ours.keys) == ["PreInvocation", "Stop"], "agy events")
+        check((ours["Stop"] as? [[String: Any]])?.first?["command"] as? String == HookFile.command("stop", "agy"),
+              "agy stop command")
+        try! HookFile.disconnect(agy)
+        root = json(agy.file)
+        check(Set(root.keys) == ["theirs"] && !HookFile.isConnected(agy), "agy disconnect removes only ours")
+
         // Files we can't parse are refused and left byte-for-byte unchanged.
-        let gemini = agent("gemini", "gemini.json")
         let jsonc = "{\n  // a comment\n  \"theme\": \"dark\"\n}\n"
-        try! jsonc.write(to: gemini.file, atomically: true, encoding: .utf8)
-        check((try? HookFile.connect(gemini)) == nil, "refused JSON with comments")
-        check((try? String(contentsOf: gemini.file, encoding: .utf8)) == jsonc, "left unparseable file untouched")
-        try! #"{"hooks":[1,2]}"#.write(to: gemini.file, atomically: true, encoding: .utf8)
-        check((try? HookFile.connect(gemini)) == nil, "refused odd hooks shape")
+        try! jsonc.write(to: agy.file, atomically: true, encoding: .utf8)
+        check((try? HookFile.connect(agy)) == nil, "refused JSON with comments")
+        check((try? String(contentsOf: agy.file, encoding: .utf8)) == jsonc, "left unparseable file untouched")
+        try! #"{"hooks":[1,2]}"#.write(to: codex.file, atomically: true, encoding: .utf8)
+        check((try? HookFile.connect(codex)) == nil, "refused odd hooks shape")
 
         print(failures == 0 ? "PASS: app self-test" : "\(failures) failure(s)")
         return failures == 0 ? 0 : 1

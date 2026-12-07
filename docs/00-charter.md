@@ -26,7 +26,7 @@ What's wanted is narrow: **awake exactly while an agent is working, and asleep o
 - macOS 13 or later, on Apple silicon (tested) and Intel (should work; not tested **[verify]**).
 - Agents with lifecycle hooks:
   - Claude Code, as a plugin. This covers the terminal CLI and the Claude app's Code tab.
-  - Codex, Gemini CLI and Cursor, through hook entries in their user config files.
+  - Codex, agy (Antigravity CLI) and Cursor, through hook entries in their user config files.
 - Manual timed holds for surfaces without hooks (Claude app chat, Cowork).
 - A menu bar app: status, holds, idle timeout, connecting agents.
 
@@ -60,5 +60,5 @@ NoDoze is done for a release when all of these hold:
    - a backup is written first
    - only NoDoze's entries change
    - an unparseable file is left byte for byte (`NoDoze --self-test`)
-7. **SHOULD:** Each supported agent verified in a live session ([05](05-testing.md)). Done for Claude Code; Codex, Gemini CLI and Cursor are open.
+7. **SHOULD:** Each supported agent verified in a live session ([05](05-testing.md)). Done for Claude Code; Codex and agy verified headless; Cursor is open.
 8. **SHOULD:** The menu bar shows the state at a glance (steam means a lock is held) and works in light and dark mode.

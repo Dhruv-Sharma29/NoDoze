@@ -34,6 +34,9 @@ kill "$AG"; sleep 1.5
 # Cursor sends conversation_id instead of session_id.
 printf '%s' '{"conversation_id":"conv-9","hook_event_name":"beforeSubmitPrompt"}' | "$S" start cursor
 "$S" status | grep -q "^cursor	conv-9	" || fail "cursor conversation_id not handled"
+# agy sends camelCase conversationId.
+printf '%s' '{"conversationId":"3baa5e76-2df5","hookEventName":"PreInvocation"}' | "$S" start agy
+"$S" status | grep -q "^agy	3baa5e76-2df5	" || fail "agy conversationId not handled"
 "$S" stop-all; [ -z "$("$S" status)" ] || fail "stop-all left locks"
 
 # Manual hold is bounded and validated.

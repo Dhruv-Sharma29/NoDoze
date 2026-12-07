@@ -15,7 +15,7 @@ The screenshots come from `NoDoze --snapshot` against real state. The Claude Cod
 | Header | The logo (faded when idle), "Mac is staying awake" or "Mac sleeps normally", the lock count and idle timeout |
 | Keeping awake for | One row per lock: agent name and elapsed time from `ps -o etime` |
 | Keep awake | **Keep Awake For…**: 30 min, 1, 2, 4 or 8 h (`nodoze.sh hold`). **Let Mac Sleep Now** (`stop-all`). |
-| Agents | Claude Code: Install / Uninstall. Codex, Gemini CLI, Cursor: Connect / Disconnect. Claude app chat and Cowork: a note to use holds. |
+| Agents | Claude Code: Install / Uninstall. Codex, agy, Cursor: Connect / Disconnect. Claude app chat and Cowork: a note to use holds. |
 | Settings | **Release after idle**: 5, 15, 30 or 60 min, written to `~/.nodoze/idle-seconds`. **Open at Login**. |
 | Footer | The last action's result, a clamshell-mode reminder, Quit |
 

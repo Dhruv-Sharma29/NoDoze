@@ -2,7 +2,7 @@
 
 # NoDoze
 
-NoDoze keeps your Mac awake while an AI coding agent is working, then lets it sleep the moment the agent stops. It works with Claude Code (in the terminal and in the Claude app's Code tab), Codex, Gemini CLI and Cursor. A menu bar app shows what's keeping the Mac awake.
+NoDoze keeps your Mac awake while an AI coding agent is working, then lets it sleep the moment the agent stops. It works with Claude Code (in the terminal and in the Claude app's Code tab), Codex, agy (Antigravity CLI) and Cursor. A menu bar app shows what's keeping the Mac awake.
 
 The whole engine is an 85-line shell script around macOS's built-in `caffeinate`. It needs **no admin password, no sudoers entry and no background daemon**, and every lock it takes ends on its own even if nothing calls it back.
 
@@ -13,10 +13,11 @@ The whole engine is an 85-line shell script around macOS's built-in `caffeinate`
   </picture>
 </p>
 
-> **Status (2026-12-01):**
-> - The script, the Claude Code plugin and the menu bar app work and are tested: 16 script checks and 12 app checks pass (`./test.sh`, `NoDoze --self-test`).
+> **Status (2026-12-07):**
+> - The script, the Claude Code plugin and the menu bar app work and are tested: 17 script checks and 17 app checks pass (`./test.sh`, `NoDoze --self-test`).
 > - **Verified live:** Claude Code in the Claude app's Code tab holds a lock while it works, seen in the app panel and in `nodoze.sh status`.
-> - **Not yet verified live:** Codex, Gemini CLI and Cursor. Their hooks are wired to the event names in each tool's installed hook format, but no real session has run against them yet.
+> - **Verified headless:** Codex (`codex exec`) and agy (`agy -p`) hold a lock during a turn and release it on `Stop`. Not yet checked in their interactive TUIs or desktop apps.
+> - **Not yet verified live:** Cursor. Its hooks are wired to the event names in its installed hook format, but no real session has run against it yet.
 >
 > Details: [docs/README.md § Status](docs/README.md#status).
 
@@ -33,12 +34,12 @@ flowchart LR
     subgraph Agents
         CC["Claude Code<br/>terminal + Claude app Code tab"]
         CX[Codex]
-        GM[Gemini CLI]
+        AG[agy]
         CU[Cursor]
     end
     CC -- "plugin hooks" --> S
     CX -- "~/.codex/hooks.json" --> S
-    GM -- "~/.gemini/settings.json" --> S
+    AG -- "~/.gemini/config/hooks.json" --> S
     CU -- "~/.cursor/hooks.json" --> S
     S["nodoze.sh<br/>start / stop"] --> L["caffeinate -i -t idle -w agent-pid<br/>one per session"]
     L --> M[macOS idle-sleep assertion]
@@ -59,8 +60,8 @@ Locks only prevent **idle** sleep. Closing the lid still sleeps the Mac, and mac
 | Agent | How NoDoze connects | Events that hold / release the lock | Live-tested |
 | --- | --- | --- | --- |
 | Claude Code (terminal and the Claude app's Code tab) | Claude Code plugin, user scope | `UserPromptSubmit`, `PreToolUse` / `Stop`, `StopFailure`, `SessionEnd` | Yes |
-| Codex | `~/.codex/hooks.json` | `UserPromptSubmit`, `PreToolUse` / `Stop` | Not yet |
-| Gemini CLI | `~/.gemini/settings.json` | `BeforeAgent`, `BeforeTool` / `AfterAgent`, `SessionEnd` | Not yet |
+| Codex | `~/.codex/hooks.json` (approve once with `/hooks` in `codex`) | `UserPromptSubmit`, `PreToolUse` / `Stop`, `Interrupt`, `SessionEnd` | Headless (`codex exec`) |
+| agy (Antigravity CLI) | `~/.gemini/config/hooks.json` | `PreInvocation` / `Stop` | Headless (`agy -p`) |
 | Cursor (local agents) | `~/.cursor/hooks.json` | `beforeSubmitPrompt`, `afterFileEdit`, `afterMCPExecution` / `stop` | Not yet |
 | Claude app chat, Cowork | No hooks exist, so nothing to connect | Use **Keep Awake For…** (30 min to 8 h) | n/a |
 

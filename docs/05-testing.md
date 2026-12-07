@@ -40,6 +40,7 @@ It runs `HookFile` against files in a temporary folder.
 | Cursor file that doesn't exist yet, in a missing folder | Created with `version: 1` and the right `stop` command |
 | JSON with `//` comments | Refused, and **left byte for byte** (MUST 6) |
 | `{"hooks": [1, 2]}` | Refused |
+| agy file with someone else's named hook, connected twice, then disconnected | One `nodoze` named hook with flat `PreInvocation` / `Stop` handlers, no `hooks` wrapper; theirs kept; disconnect removes only ours |
 
 ## Manual checks
 
@@ -52,8 +53,9 @@ These need a real agent or the real menu bar, so they're recorded here with date
 | 2026-11-30 | Claude app Code tab session after install: panel lists "Claude Code" | Lock held, elapsed counting |
 | 2026-12-01 | `nodoze.sh status` during a Code-tab session's tool call | `claude <session> <pid> 00:00`: refreshed by the call |
 | 2026-11-30 | Panel and menu bar glyphs rendered with `--snapshot` in light and dark mode | Layout and contrast OK ([images](images/)) |
-| — | Codex live session | **Not done [verify]** |
-| — | Gemini CLI live session | **Not done [verify]** |
+| 2026-12-07 | Codex 0.166.0, `codex exec` with NoDoze's hooks (`--dangerously-bypass-hook-trust` for the test run only) | Lock held mid-turn, released on `Stop`. Without trust, Codex silently skips the hooks |
+| 2026-12-07 | agy 1.5.24, `agy -p` with NoDoze's hook shape in a workspace `.agents/hooks.json` | Lock held mid-turn with `-w <agy pid>`, released on `Stop` |
+| — | Codex and agy interactive sessions (TUI / desktop app) | **Not done [verify]** |
 | — | Cursor live session | **Not done [verify]** |
 | — | Open at Login on an ad-hoc-signed build | **Not done [verify]** |
 | — | Intel Mac build | **Not done [verify]** |

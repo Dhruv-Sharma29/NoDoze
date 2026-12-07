@@ -5,7 +5,7 @@
 ## The lifecycle of one lock
 
 ```text
- agent (Claude Code / Codex / Gemini CLI / Cursor)
+ agent (Claude Code / Codex / agy / Cursor)
    │  hook event, JSON on stdin: {"session_id": "..."} or {"conversation_id": "..."}
    ▼
  nodoze.sh start <agent>

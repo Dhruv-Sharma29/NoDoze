@@ -10,8 +10,8 @@
 #
 # Each agent lock is `caffeinate -i -t IDLE -w <agent pid>`: it ends by itself when the
 # agent exits or crashes, or after IDLE seconds with no hook refresh (Esc, hangs).
-# Works with any agent whose hooks send JSON with session_id (Claude Code, Codex,
-# Gemini CLI) or conversation_id (Cursor) on stdin.
+# Works with any agent whose hooks send JSON with session_id (Claude Code, Codex),
+# conversation_id (Cursor) or conversationId (agy) on stdin.
 set -u
 STATE="${NODOZE_DIR:-$HOME/.nodoze}"
 IDLE="${NODOZE_IDLE_SECONDS:-$(cat "$STATE/idle-seconds" 2>/dev/null)}"
@@ -31,8 +31,9 @@ session_file() {  # $1 = agent; reads hook JSON on stdin; prints the pid-file pa
   local agent="$1" input sid
   [[ "$agent" =~ ^[a-z]{1,20}$ ]] || agent=agent
   input=$(head -c 1000000)
-  sid=$(printf '%s' "$input" | /usr/bin/plutil -extract session_id raw -o - - 2>/dev/null) ||
-    sid=$(printf '%s' "$input" | /usr/bin/plutil -extract conversation_id raw -o - - 2>/dev/null) || return 1
+  for key in session_id conversation_id conversationId; do
+    sid=$(printf '%s' "$input" | /usr/bin/plutil -extract "$key" raw -o - - 2>/dev/null) && break
+  done
   [[ "$sid" =~ ^[A-Za-z0-9_-]{1,128}$ ]] || return 1   # no path traversal via the id
   echo "$STATE/$agent.$sid.pid"
 }

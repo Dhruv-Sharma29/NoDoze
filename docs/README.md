@@ -34,13 +34,14 @@ So every lock has a guaranteed end that needs no cooperation from anything: no d
   - taking, refreshing and releasing a lock
   - release when the agent dies
   - an `sh -c` wrapper between the agent and the hook
-  - Cursor's `conversation_id`
+  - Cursor's `conversation_id` and agy's `conversationId`
   - bounded manual holds
   - hostile session ids
   - the PID-reuse guard
 - **Claude Code plugin:** done, and verified live in the Claude app's Code tab. After installing, the lock showed up in the panel and in `nodoze.sh status` for a Code-tab session, and each tool call refreshed it (see [05](05-testing.md) § Manual checks).
-- **Menu bar app:** done, and 12 checks pass in `NoDoze --self-test` (config editing). The panel and the menu bar glyphs were checked as offscreen renders in light and dark mode.
-- **Codex, Gemini CLI, Cursor:** the Connect logic is tested on sample files. No real session has run yet **[verify]**. See [06](06-roadmap.md).
+- **Menu bar app:** done, and 17 checks pass in `NoDoze --self-test` (config editing). The panel and the menu bar glyphs were checked as offscreen renders in light and dark mode.
+- **Codex, agy:** verified with headless runs (`codex exec`, `agy -p`, 2026-12-07): lock held during the turn, tied to the agent's pid, released on `Stop`. Interactive sessions not yet checked **[verify]**.
+- **Cursor:** the Connect logic is tested on sample files. No real session has run yet **[verify]**. See [06](06-roadmap.md).
 - **Not done:** notarization, Open at Login on an unsigned build, a universal (Intel + Apple silicon) build.
 
 ## Conventions used in these docs
