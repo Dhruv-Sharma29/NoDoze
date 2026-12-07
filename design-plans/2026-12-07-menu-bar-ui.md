@@ -143,7 +143,7 @@ After acceptance and validation, rewrite `docs/04-menu-bar-app.md` § The panel 
 
 ## Decisions (2026-12-07)
 
-The user chose **Option B, the trimmed panel**, after comparing mockups (`images/menu-bar-options-*.png`). Phase 1 was built that way: the panel keeps `.window` style with only state, locks, Keep Awake For, Let Mac Sleep Now, Settings… and Quit, and a `Window` scene (not `Settings`, see below) holds the rest. macOS 13 stays the minimum. Items 6, 7, 8 (status text only, not 8a), 9 and 10 came along with the new views. Item 5 (folder per lock) followed the same day. Still open: 8a (Codex "Needs approval") and Phase 4. See `docs/08-implementation-notes.md` § 13.
+The user chose **Option B, the trimmed panel**, after comparing mockups (`images/menu-bar-options-*.png`). Phase 1 was built that way: the panel keeps `.window` style with only state, locks, Keep Awake For, Let Mac Sleep Now, Settings… and Quit, and a `Window` scene (not `Settings`, see below) holds the rest. macOS 13 stays the minimum. Items 6, 7, 8, 9 and 10 came along with the new views. Item 5 (folder per lock) followed the same day. 8a (Codex "Needs approval") followed too. Still open: Phase 4. See `docs/08-implementation-notes.md` § 13.
 
 Original questions:
 

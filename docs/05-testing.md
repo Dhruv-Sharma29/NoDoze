@@ -4,7 +4,7 @@ Two automated suites and a short list of manual checks. Neither suite needs sudo
 
 ```bash
 ./test.sh                                              # engine: 27 checks, ~10 s
-build/NoDoze.app/Contents/MacOS/NoDoze --self-test     # Connect logic, sudoers rule, lock rows, plugin staleness: 24 checks, <1 s
+build/NoDoze.app/Contents/MacOS/NoDoze --self-test     # Connect logic, sudoers rule, lock rows, plugin staleness, Codex approval: 28 checks, <1 s
 ```
 
 ## `test.sh`: the engine
@@ -67,6 +67,7 @@ These need a real agent or the real menu bar, so they're recorded here with date
 | 2026-12-07 | Panel and Settings window, new build in `/Applications`: open the panel, click **Settings…** | Window opens in front at full height; lock times read "< 1 min", "2 min". Rendered in light and dark with `--snapshot` ([images](images/)) |
 | 2026-12-07 | Folder per lock: Claude Code plugin 0.2.0, live Claude app Code-tab sessions | `status` shows `nodoze` and `Coding` in the 5th column, from the hook's `cwd`. Codex, agy and Cursor folders are tested with sample payloads only **[verify]** |
 | 2026-12-07 | Plugin auto-refresh: a line appended to the cached `SKILL.md`, then the app relaunched | Reinstalled within 3 s, all four files match, plugin enabled, this session's hooks still take locks. A second launch with a current plugin left it alone (`installedAt` unchanged) |
+| 2026-12-07 | Codex approval status against this Mac's real `config.toml` (all five NoDoze hooks approved) | Settings shows "Connected"; a separate Python check of the same keys agrees. The "Needs approval" state is covered by the self-test only |
 | — | Lid closed on battery with an agent working; the Settings toggle's admin dialog | **Not done [verify]** |
 | — | Cursor live session | **Not done [verify]** |
 | — | Open at Login on an ad-hoc-signed build | **Not done [verify]** |

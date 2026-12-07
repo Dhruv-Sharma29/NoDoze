@@ -40,7 +40,7 @@ So every lock has a guaranteed end that needs no cooperation from anything: no d
   - the PID-reuse guard
 - **Claude Code plugin:** done, and verified live in the Claude app's Code tab. After installing, the lock showed up in the panel and in `nodoze.sh status` for a Code-tab session, and each tool call refreshed it (see [05](05-testing.md) § Manual checks).
 - **Lid-closed mode:** opt-in, tested against a fake `pmset` (on with the rule, off without it, off at 15% battery, in Low Power Mode, under a thermal limit, and when the agent dies with no stop hook). Live check on real hardware: see [05](05-testing.md).
-- **Menu bar app:** done, and 24 checks pass in `NoDoze --self-test` (config editing, the sudoers rule, lock rows, plugin staleness). The panel, the Settings window and the menu bar glyphs were checked as offscreen renders in light and dark mode.
+- **Menu bar app:** done, and 28 checks pass in `NoDoze --self-test` (config editing, Codex approval, the sudoers rule, lock rows, plugin staleness). The panel, the Settings window and the menu bar glyphs were checked as offscreen renders in light and dark mode.
 - **Codex, agy:** verified with headless runs (`codex exec`, `agy -p`, 2026-12-07): lock held during the turn, tied to the agent's pid, released on `Stop`. Interactive sessions not yet checked **[verify]**.
 - **Cursor:** the Connect logic is tested on sample files. No real session has run yet **[verify]**. See [06](06-roadmap.md).
 - **Not done:** notarization, Open at Login on an unsigned build, a universal (Intel + Apple silicon) build.

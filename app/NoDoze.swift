@@ -174,6 +174,41 @@ enum HookFile {
     }
 }
 
+// MARK: - Codex hook approval
+
+/// Codex silently skips hooks you haven't approved in `/hooks`. Approvals live in config.toml as
+/// `[hooks.state."<hooks file>:<event_snake>:<group>:<handler>"]` with a `trusted_hash`.
+enum CodexTrust {
+    static let config = home.appendingPathComponent(".codex/config.toml")
+
+    /// The trust keys of NoDoze's own handlers in a Codex hooks.json.
+    static func ourKeys(_ hooksFile: URL) -> [String] {
+        guard let hooks = (try? HookFile.load(hooksFile))?["hooks"] as? [String: Any] else { return [] }
+        var keys: [String] = []
+        for (event, value) in hooks {
+            let snake = event.replacingOccurrences(of: "([a-z])([A-Z])", with: "$1_$2", options: .regularExpression).lowercased()
+            for (g, group) in (value as? [[String: Any]] ?? []).enumerated() {
+                for (h, handler) in (group["hooks"] as? [Any] ?? []).enumerated() where HookFile.isOurs(handler) {
+                    keys.append("\(hooksFile.path):\(snake):\(g):\(h)")
+                }
+            }
+        }
+        return keys
+    }
+
+    /// True when some NoDoze handler has no approval, or one that is turned off.
+    /// ponytail: can't recompute Codex's trusted_hash, so a hook changed after approval still passes.
+    static func needsApproval(hooksFile: URL, config: String) -> Bool {
+        ourKeys(hooksFile).contains { key in
+            guard let start = config.range(of: "[hooks.state.\"\(key)\"]") else { return true }
+            let rest = config[start.upperBound...]
+            let section = rest[..<(rest.range(of: "\n[")?.lowerBound ?? rest.endIndex)]
+            return !section.contains("trusted_hash") ||
+                section.range(of: #"(?m)^\s*enabled\s*=\s*false"#, options: .regularExpression) != nil
+        }
+    }
+}
+
 // MARK: - Claude Code plugin (CLI and the Claude app's Code tab)
 
 enum ClaudeCLI {
@@ -335,6 +370,7 @@ final class Model: ObservableObject {
     @Published var locks: [Lock] = []
     @Published var connected: [String: Bool] = [:]
     @Published var claudePluginInstalled = false
+    @Published var codexNeedsApproval = false
     @Published var message: String?
     @Published var idleMinutes: Int {
         didSet { try? String(idleMinutes * 60).write(to: idleFile, atomically: true, encoding: .utf8) }
@@ -363,6 +399,12 @@ final class Model: ObservableObject {
             return f.count >= 4 ? Lock(agent: f[0], session: f[1], elapsed: f[3], folder: f.count > 4 ? f[4] : "") : nil
         })
         for a in Agent.all { connected[a.id] = HookFile.isConnected(a) }
+        if connected["codex"] == true, let codex = Agent.all.first(where: { $0.id == "codex" }) {
+            let config = (try? String(contentsOf: CodexTrust.config, encoding: .utf8)) ?? ""
+            codexNeedsApproval = CodexTrust.needsApproval(hooksFile: codex.file, config: config)
+        } else {
+            codexNeedsApproval = false
+        }
         lidMode = LidMode.isOn
         if lidMode { nodoze(["lid-sync"]) }  // also clears a disablesleep left over from a reboot or crash
         let installed = home.appendingPathComponent(".claude/plugins/installed_plugins.json")
@@ -610,9 +652,10 @@ struct SettingsView: View {
                 .disabled(model.claudeBusy)
                 ForEach(Agent.all) { a in
                     let on = model.connected[a.id] == true
-                    AgentRow(name: a.name, status: on ? "Connected" : "Not connected",
-                             button: on ? "Disconnect" : "Connect",
-                             note: a.id == "codex" && on ? "Codex runs new hooks only after you approve them: type /hooks in codex." : nil) {
+                    let pending = a.id == "codex" && on && model.codexNeedsApproval
+                    AgentRow(name: a.name, status: pending ? "Needs approval" : (on ? "Connected" : "Not connected"),
+                             warn: pending, button: on ? "Disconnect" : "Connect",
+                             note: pending ? "Codex skips these hooks until you approve them: run codex in a terminal and type /hooks." : nil) {
                         model.toggle(a)
                     }
                 }
@@ -655,6 +698,7 @@ struct SettingsView: View {
 struct AgentRow: View {
     let name: String
     let status: String
+    var warn = false
     let button: String
     var note: String?
     let action: () -> Void
@@ -662,7 +706,7 @@ struct AgentRow: View {
     var body: some View {
         LabeledContent {
             HStack(spacing: 10) {
-                Text(status).foregroundStyle(.secondary)
+                Text(status).foregroundStyle(warn ? Color.orange : Color.secondary)
                 Button(button, action: action).controlSize(.small)
             }
         } label: {
@@ -771,6 +815,16 @@ enum SelfTest {
         check((hooks["PreToolUse"] as! [Any]).count == 1, "added PreToolUse once")
         check(HookFile.isConnected(codex), "reports connected")
         check(FileManager.default.fileExists(atPath: codex.file.path + ".nodoze-backup"), "wrote a backup")
+        // Codex approval: every NoDoze handler needs a trust entry that isn't turned off.
+        let keys = CodexTrust.ourKeys(codex.file)
+        check(keys.count == 5 && keys.contains("\(codex.file.path):user_prompt_submit:0:0")
+              && keys.contains("\(codex.file.path):stop:1:0"), "codex trust keys: \(keys.sorted())")
+        let trusted = keys.map { "[hooks.state.\"\($0)\"]\ntrusted_hash = \"sha256:x\"\n" }.joined(separator: "\n")
+        check(!CodexTrust.needsApproval(hooksFile: codex.file, config: trusted), "all approved")
+        check(CodexTrust.needsApproval(hooksFile: codex.file, config: trusted.replacingOccurrences(of: ":stop:1:0", with: ":stop:9:0")),
+              "one missing needs approval")
+        check(CodexTrust.needsApproval(hooksFile: codex.file, config: trusted + "enabled = false\n"),
+              "a turned-off approval needs approval")
         try! HookFile.disconnect(codex)
         root = json(codex.file); hooks = root["hooks"] as! [String: Any]
         check(Set(hooks.keys) == ["Stop"] && (hooks["Stop"] as! [Any]).count == 1, "disconnect removes only ours")

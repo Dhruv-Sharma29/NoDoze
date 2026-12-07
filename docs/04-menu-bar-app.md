@@ -25,7 +25,7 @@ Clicking the menu bar cup opens a small panel that answers one question: is some
 
 | Section | What it holds |
 | --- | --- |
-| Agents | Claude Code: Install / Uninstall. Codex, agy, Cursor: Connect / Disconnect. Each row says its state in words ("Connected", "Not connected"). Codex carries a reminder to approve the hooks with `/hooks`. The footer says Claude app chat and Cowork have no hooks. |
+| Agents | Claude Code: Install / Uninstall. Codex, agy, Cursor: Connect / Disconnect. Each row says its state in words ("Connected", "Not connected"). Codex shows **Needs approval** (orange) while any NoDoze hook lacks an approval in `~/.codex/config.toml`, with how to fix it: run `codex`, type `/hooks` ([03](03-agent-integrations.md)). The footer says Claude app chat and Cowork have no hooks. |
 | General | **Release after idle**: 5, 15, 30 or 60 min, written to `~/.nodoze/idle-seconds`. **Open at login**. **Lid-closed mode**: installs or removes the sudoers rule behind the macOS admin dialog ([02](02-security-model.md) § Lid-closed mode). **How it protects your Mac** expands to the battery, Low Power Mode and heat limits. |
 | Last result | The outcome of the last Connect, Install or toggle, at the bottom |
 
