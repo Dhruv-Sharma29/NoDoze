@@ -12,6 +12,8 @@ NoDoze's hooks hold a macOS idle-sleep lock (`caffeinate -i`) while an agent is 
 - **Keep awake for a while** (for example during a long Claude app or Cowork task, which have no hooks): `"<base dir>/nodoze.sh" hold SECONDS` (60–86400).
 - **Idle timeout:** a lock lapses after 15 min with no hook activity. The NoDoze menu bar app changes this, or the user can write a number of seconds to `~/.nodoze/idle-seconds`.
 
-**Closed lid:** NoDoze cannot keep the Mac awake with the lid shut, and that's on purpose: it would need root and it blocks cooling. The native way is clamshell mode: plug in power, connect an external display, then close the lid; the lock holds there. Never suggest `pmset disablesleep`, a sudoers entry, or any other root-level workaround.
+**Closed lid:** by default macOS sleeps when the lid closes. Two ways to keep working:
+- **Clamshell mode:** plug in power, connect an external display, then close the lid. No setup.
+- **Lid-closed mode** (on battery): the user turns it on in the NoDoze menu bar app, which asks for their admin password once. It stays off below 20% battery, in Low Power Mode or when the Mac is hot. Warn that a closed laptop cools poorly.
 
-Never ask for or run `sudo`.
+Never ask for or run `sudo`, and never suggest editing sudoers or `pmset` settings by hand. Lid-closed mode is only turned on from the app, by the user. Exception: if sleep is stuck disabled after a crash, tell the user they can run `sudo pmset -a disablesleep 0` themselves.

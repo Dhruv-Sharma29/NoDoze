@@ -8,7 +8,7 @@ The original's engine is a Swift app that polls session files every few seconds,
 
 **Cost:** less control over the assertion's details, which nothing needs. Bash and `plutil` instead of a JSON library.
 
-### 2. No lid-closed mode (2026-11-30)
+### 2. No lid-closed mode (2026-11-30, reversed as opt-in in § 12)
 
 The original's headline feature. Keeping a closed MacBook awake without an external display needs `pmset disablesleep`, which needs root. That setting also persists past a crash ([02](02-security-model.md) S1, S2). Clamshell mode already covers the case where the Mac can cool.
 
@@ -57,3 +57,26 @@ A template `NSImage` drawn with `NSBezierPath` stays crisp at every scale and is
 ### 11. Correction: the original doesn't kill pids (2026-12-01)
 
 An early README said the original "kills whatever PID a session file names". It doesn't: it only checks liveness with `kill(pid, 0)`. The claim was removed. NoDoze's `is_ours` guard exists because NoDoze *does* kill pids ([02](02-security-model.md)).
+
+### 12. Lid-closed mode, opt-in (2026-12-07)
+
+Reverses § 2 as an opt-in, at the user's request: keeping an agent working with the lid closed on battery. The original's two problems (S1, S2 in [02](02-security-model.md)) are narrowed, not avoided:
+- **Root:** a sudoers rule for exactly `/usr/bin/pmset -a disablesleep 0` and `1`, not a user-writable script.
+- **Persistence:** the setting follows the locks on every hook, and a guard process plus the app turn it off when none is left. The original relied on its app being alive.
+- **Battery and heat:** off below 20% battery, in Low Power Mode, or under a thermal limit. Everything else about saving battery is left to macOS: the display is off with the lid closed, and App Nap slows background apps. Suspending other apps was considered and dropped: it saves little and risks breaking them.
+
+**Cost:** the mode breaks Rule 2 of [01](01-architecture.md) (every lock ends on its own) while it's on, with the guard as the backstop. The 20% cutoff is fixed (`LID_MIN_BATTERY`); make it a setting if it's wrong for someone.
+
+### 13. Panel for status, Settings window for setup (2026-12-07)
+
+The panel had grown to hold agent connections, settings and a lid-closed caption, so the idle panel was nearly as tall as the busy one. Now the panel shows only state, locks, the two actions, Settings… and Quit; everything set once moved to a Settings window. Plan and mockups: `design-plans/2026-12-07-menu-bar-ui.md`.
+
+- **A trimmed panel, not a native menu.** Apple's guidance prefers a menu for menu bar extras (HIG, *The menu bar › Menu bar extras*). The panel was kept for live-updating lock times and the app icon, at the user's choice.
+- **`Window` scene, not `Settings`.** `showSettingsWindow:` no longer opens a SwiftUI `Settings` scene from macOS 14, and `SettingsLink` needs 14 while the app targets 13. `openWindow(id:)` works on both.
+- **Activation.** The app is `LSUIElement`. `NSApp.activate(ignoringOtherApps:)` is ignored from macOS 14, so `activateApp()` uses `NSApp.activate()` there. Hiding the panel in the same click as `openWindow` stopped the window from appearing, so the panel is left to close when it loses key.
+
+### 14. A folder per lock, and a stale plugin copy (2026-12-07)
+
+Three "Claude Code" rows couldn't be told apart. `start` now stores the last path component of the hook's `cwd` (Cursor: `workspace_roots[0]`) in `<agent>.<session>.dir`, and `status` prints it as a 5th column. The file name comes from the session id, never from `cwd`, and the stored name is refused if it is longer than 64 characters, is `.` or `..`, or contains a control character, so a hostile `cwd` can't add a column or escape the folder. The app numbers rows that would still look the same ("nodoze #1", "nodoze #2").
+
+Found while checking it live: the Claude Code plugin runs its own copy of `nodoze.sh` from Claude's plugin cache, and the app never refreshed it. This Mac was still on plugin 0.1.0, without lid-mode syncing in its hooks (the app's 5 s `lid-sync` had covered for it). Fixed by hand with `claude plugin marketplace update nodoze-local` and `claude plugin update nodoze@nodoze-local`, or **Uninstall** then **Install** in Settings. The app should do this itself when its bundled plugin is newer; not built yet.

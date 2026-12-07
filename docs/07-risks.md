@@ -13,12 +13,19 @@ Security risks have their own doc: [02](02-security-model.md).
 Hooks fire when a tool *starts* (and on prompts). Inside a single command that runs longer than the idle timeout (default 15 min), nothing refreshes the lock. `-t` then ends it, and the Mac may idle-sleep mid-command.
 
 **Bound:** only when one tool call outlasts the timeout, and only if the Mac is truly idle (no input).
-**Workaround:** raise **Release after idle** to 30 or 60 min, or use **Keep Awake For…** for a known long job.
+**Workaround:** raise **Release after idle** to 30 or 60 min, or use **Keep Awake For** for a known long job.
 **Fix:** [06](06-roadmap.md) N2.
 
-### L2 — No lid-closed operation without an external display *(by design)*
+### L2 — Lid-closed operation needs opt-in root *(by design)*
 
-macOS sleeps on lid close regardless of idle assertions, unless it's in clamshell mode (power and an external display). Getting around that needs root ([02](02-security-model.md) S1, S2).
+macOS sleeps on lid close regardless of idle assertions, unless it's in clamshell mode (power and an external display). On battery, only lid-closed mode keeps it awake, and it needs the sudoers rule and the admin password once ([02](02-security-model.md) § Lid-closed mode). It also stops below 20% battery, in Low Power Mode and when the Mac is hot, so a long task on a low battery stops when the Mac sleeps.
+
+### L6 — `disablesleep` can outlive its lock *(lid-closed mode only)*
+
+If the guard process is killed while the app isn't running, or the Mac loses power while the setting is on, sleep stays disabled until the next hook or app launch.
+
+**Bound:** the next `start`, `stop` or `lid-sync`, or app launch.
+**Workaround:** `sudo pmset -a disablesleep 0`.
 
 ### L3 — No signal from surfaces without hooks *(by design)*
 

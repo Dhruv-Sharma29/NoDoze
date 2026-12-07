@@ -63,7 +63,7 @@ Connecting twice gives the same result as connecting once. **Disconnect** runs s
 
 ## Claude app chat and Cowork
 
-These have no hook mechanism, so nothing tells NoDoze when they start or stop. Use **Keep Awake For…** in the panel (30 min to 8 h), or `nodoze.sh hold <seconds>`. Each hold is one `caffeinate -i -t` with no `-w`, capped at 24 h.
+These have no hook mechanism, so nothing tells NoDoze when they start or stop. Use **Keep Awake For** in the panel (30 min to 8 h), or `nodoze.sh hold <seconds>`. Each hold is one `caffeinate -i -t` with no `-w`, capped at 24 h.
 
 ## Adding another agent
 

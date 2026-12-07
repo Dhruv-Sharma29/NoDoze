@@ -28,14 +28,14 @@ Every refresh (each prompt and each tool call) restarts the `-t` countdown, beca
 
 ## The three rules
 
-**Rule 1: no privilege, ever.** Everything runs as the user. `caffeinate -i` is an ordinary user process holding an idle-sleep assertion, the same mechanism a video player uses. The design gives up lid-closed operation to keep this rule ([08](08-implementation-notes.md) § 2). Why: a keep-awake tool that needs root becomes a way to get root ([02](02-security-model.md)).
+**Rule 1: no privilege by default.** Everything runs as the user. `caffeinate -i` is an ordinary user process holding an idle-sleep assertion, the same mechanism a video player uses. Why: a keep-awake tool that needs root becomes a way to get root ([02](02-security-model.md)). The one exception is opt-in lid-closed mode, which runs exactly `pmset -a disablesleep 0|1` through a sudoers rule ([08](08-implementation-notes.md) § 12).
 
 **Rule 2: every lock ends on its own.** No lock depends on NoDoze, the app or a Stop hook ever running again:
 - `-w` ties it to the agent's process.
 - `-t` ties it to recent activity.
 - Process lifetime ties it to the boot.
 
-The original needed a running app with a 5-minute heartbeat poll and a crash handler to turn `disablesleep` back off. NoDoze has nothing that can be left in the "awake" state.
+The original needed a running app with a 5-minute heartbeat poll and a crash handler to turn `disablesleep` back off. By default, NoDoze has nothing that can be left in the "awake" state. With lid-closed mode on, `disablesleep` can be: a guard process (`nodoze.sh lid-guard`, every 30 s) and the app (every 5 s and at launch) turn it off once no lock is left.
 
 **Rule 3: touch only what NoDoze owns.**
 - It kills a pid only if `ps` still reports it as `/usr/bin/caffeinate` (`nodoze.sh:22`).
@@ -47,9 +47,9 @@ The original needed a running app with a 5-minute heartbeat poll and a crash han
 
 | Component | Responsibility | Where | Notes |
 | --- | --- | --- | --- |
-| Engine | start / stop / hold / status / stop-all; id validation; agent-pid lookup | `skills/nodoze/nodoze.sh` | 85 lines of bash. Depends only on `caffeinate`, `plutil` and `ps`, all shipped with macOS. |
+| Engine | start / stop / hold / status / stop-all / lid-sync; id validation; agent-pid lookup; lid-closed guard | `skills/nodoze/nodoze.sh` | 140 lines of bash. Depends only on `caffeinate`, `plutil` and `ps`, all shipped with macOS. |
 | Claude Code plugin | Hook wiring; the `nodoze` skill | `hooks/hooks.json`, `.claude-plugin/`, `skills/nodoze/SKILL.md` | Exec-form hooks (`args`), so no shell sits between Claude Code and the script |
-| Menu bar app | Status view, holds, idle timeout, Install / Connect, Open at Login | `app/NoDoze.swift` | SwiftUI `MenuBarExtra`; calls the engine, never re-implements it |
+| Menu bar app | Panel: status and holds. Settings window: Install / Connect, idle timeout, Open at login, lid-closed mode | `app/NoDoze.swift` | SwiftUI `MenuBarExtra` and a `Window` scene; calls the engine, never re-implements it |
 | Connect logic | Add or remove hook entries in other agents' JSON configs | `app/NoDoze.swift` (`HookFile`) | Backup, atomic write, refuse anything unparseable |
 | Installed engine copy | A stable path for other agents' hooks | `~/.nodoze/nodoze.sh` | Copied from the app bundle at every launch, so app updates reach the hooks |
 | Icon pipeline | SVG → transparent PNG → `.icns` | `assets/` | `make-icon.sh`; the menu bar glyph is drawn in code (`MenuIcon`) |
@@ -61,7 +61,8 @@ The original needed a running app with a 5-minute heartbeat poll and a crash han
   nodoze.sh                      engine copy (installed by the app)
   idle-seconds                   optional; the idle timeout (60..86400), written by the app
   <agent>.<session>.pid          one per held lock; contents: the caffeinate pid
-  manual.manual.pid              a manual hold from "Keep Awake For…"
+  <agent>.<session>.dir          the session's folder name, shown next to the lock; removed with it
+  manual.manual.pid              a manual hold from "Keep Awake For"
   plugin/                        Claude Code plugin copy used as the marketplace source
 ```
 

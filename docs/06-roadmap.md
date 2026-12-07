@@ -7,7 +7,7 @@
 | M1 Engine | Charter MUSTs 2–5 hold | `./test.sh`: 16/16 |
 | M2 Claude Code plugin | Validates; holds a lock in a live session, including the Claude app Code tab | `claude plugin validate .`; [05](05-testing.md) § Manual checks |
 | M3 Multi-agent | Codex, agy and Cursor wired through one engine; Cursor's and agy's id fields handled | `test.sh` Cursor and agy checks; [03](03-agent-integrations.md) |
-| M4 Menu bar app | Status, holds, idle timeout, Install / Connect with backup and refusal | `--self-test`: 17/17; screenshots in [images](images/) |
+| M4 Menu bar app | Status, holds, idle timeout, Install / Connect with backup and refusal | `--self-test`: 22/22; screenshots in [images](images/) |
 | M5 Identity | App icon, matching menu bar glyph with a state signal | `assets/`, `MenuIcon` |
 
 ## Next
@@ -29,5 +29,5 @@ A macOS GitHub Actions job running `test.sh`, `build-app.sh` and `--self-test` o
 
 ## Not planned
 
-- Lid-closed operation without an external display, or anything else needing root ([00](00-charter.md) § Out).
+- Anything needing root beyond lid-closed mode's two `pmset` commands ([00](00-charter.md) § Out).
 - Cost tracking, auto-resume.

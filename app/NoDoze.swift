@@ -1,5 +1,6 @@
 // NoDoze menu bar app: shows what's keeping the Mac awake, offers timed holds,
-// and connects coding agents' hooks to ~/.nodoze/nodoze.sh. Needs no root.
+// and connects coding agents' hooks to ~/.nodoze/nodoze.sh. Needs no root, except the
+// opt-in lid-closed mode, which installs a sudoers rule for `pmset -a disablesleep 0|1` only.
 // Build with ../build-app.sh. `NoDoze --self-test` checks the hook-file editing.
 import AppKit
 import ServiceManagement
@@ -221,11 +222,70 @@ enum ClaudeCLI {
     }
 }
 
+// MARK: - Lid-closed mode (opt-in, needs an admin password once)
+
+enum LidMode {
+    static let rule = "/private/etc/sudoers.d/nodoze"
+    static var isOn: Bool { FileManager.default.fileExists(atPath: rule) }
+
+    /// The sudoers line: this user may run exactly these two pmset commands as root, nothing else.
+    static func sudoersLine(_ user: String) -> String? {
+        guard user.range(of: "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$", options: .regularExpression) != nil else { return nil }
+        return "\(user) ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1"
+    }
+
+    /// Root shell run behind the macOS admin prompt. The temp file is made by root inside
+    /// sudoers.d (names with a dot are skipped by sudo), checked by visudo, then moved in place.
+    static func script(on: Bool, user: String) -> String? {
+        guard on else { return "rm -f \(rule); /usr/bin/pmset -a disablesleep 0" }
+        guard let line = sudoersLine(user) else { return nil }
+        return """
+        set -e; t=$(mktemp /private/etc/sudoers.d/.nodoze.XXXXXX); printf '%s\\n' '\(line)' > "$t"; \
+        chmod 0440 "$t"; /usr/sbin/visudo -cf "$t" >/dev/null || { rm -f "$t"; exit 1; }; mv -f "$t" \(rule)
+        """
+    }
+
+    /// Shows the standard macOS admin password dialog and blocks until it's answered. Runs the
+    /// AppleScript in-process on the main thread: an `osascript` child of a menu-bar-only app
+    /// never got to show the dialog.
+    @MainActor static func set(on: Bool) -> String {
+        guard let sh = script(on: on, user: NSUserName()) else { return "Your username can't be used in a sudoers rule." }
+        let escaped = sh.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+        activateApp()
+        var error: NSDictionary?
+        NSAppleScript(source: "do shell script \"\(escaped)\" with administrator privileges")?.executeAndReturnError(&error)
+        if error == nil {
+            nodoze(["lid-sync"])
+            return on ? "Lid-closed mode on. While an agent works, the Mac stays awake with the lid closed, until the battery drops below 20%."
+                      : "Lid-closed mode off. Closing the lid sleeps the Mac again."
+        }
+        if error?[NSAppleScript.errorNumber] as? Int == -128 { return "Cancelled." }
+        return "Couldn't change lid-closed mode: \(error?[NSAppleScript.errorMessage] as? String ?? "unknown error")"
+    }
+}
+
 // MARK: - Model
 
 struct Lock: Identifiable {
     let agent, session, elapsed: String
+    var folder = ""       // the session's folder name, when the hook sent one
+    var number: Int?      // set when two locks would otherwise look the same
     var id: String { agent + "." + session }
+
+    /// What tells this lock apart from the others: "nodoze", "nodoze #2", "#2" or "".
+    var detail: String { [folder, number.map { "#\($0)" } ?? ""].filter { !$0.isEmpty }.joined(separator: " ") }
+
+    /// Numbers locks that share an agent and folder, in order: two sessions in one folder read "#1", "#2".
+    static func numbered(_ locks: [Lock]) -> [Lock] {
+        let key = { (l: Lock) in l.agent + "/" + l.folder }
+        let counts = Dictionary(grouping: locks, by: key).mapValues(\.count)
+        var seen: [String: Int] = [:]
+        return locks.map { l in
+            var l = l
+            if counts[key(l)]! > 1 { seen[key(l), default: 0] += 1; l.number = seen[key(l)] }
+            return l
+        }
+    }
 
     var title: String {
         switch agent {
@@ -236,6 +296,19 @@ struct Lock: Identifiable {
         case "manual": return "Manual hold"
         default: return agent.capitalized
         }
+    }
+
+    /// `ps -o etime` ([[dd-]hh:]mm:ss) as "< 1 min", "12 min", "1 hr 5 min": a clock-like
+    /// "00:07" reads as a countdown.
+    static func pretty(_ etime: String) -> String {
+        let dayParts = etime.split(separator: "-")
+        let days = dayParts.count == 2 ? Int(dayParts[0]) ?? 0 : 0
+        let hms = (dayParts.last ?? "").split(separator: ":").compactMap { Int($0) }
+        guard hms.count >= 2 else { return etime }
+        let total = days * 1440 + (hms.count == 3 ? hms[0] : 0) * 60 + hms[hms.count - 2]
+        if total < 1 { return "< 1 min" }
+        if total < 60 { return "\(total) min" }
+        return total % 60 == 0 ? "\(total / 60) hr" : "\(total / 60) hr \(total % 60) min"
     }
 }
 
@@ -249,6 +322,8 @@ final class Model: ObservableObject {
         didSet { try? String(idleMinutes * 60).write(to: idleFile, atomically: true, encoding: .utf8) }
     }
     @Published var openAtLogin = SMAppService.mainApp.status == .enabled
+    @Published var lidMode = LidMode.isOn
+    @Published var lidBusy = false
 
     private var timer: Timer?
 
@@ -264,11 +339,13 @@ final class Model: ObservableObject {
     }
 
     func refresh() {
-        locks = nodoze(["status"]).split(separator: "\n").compactMap { line in
+        locks = Lock.numbered(nodoze(["status"]).split(separator: "\n").compactMap { line in
             let f = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
-            return f.count == 4 ? Lock(agent: f[0], session: f[1], elapsed: f[3]) : nil
-        }
+            return f.count >= 4 ? Lock(agent: f[0], session: f[1], elapsed: f[3], folder: f.count > 4 ? f[4] : "") : nil
+        })
         for a in Agent.all { connected[a.id] = HookFile.isConnected(a) }
+        lidMode = LidMode.isOn
+        if lidMode { nodoze(["lid-sync"]) }  // also clears a disablesleep left over from a reboot or crash
         let installed = home.appendingPathComponent(".claude/plugins/installed_plugins.json")
         claudePluginInstalled = ((try? String(contentsOf: installed, encoding: .utf8)) ?? "").contains("\"nodoze@")
     }
@@ -316,6 +393,15 @@ final class Model: ObservableObject {
                 self.message = result
                 self.refresh()
             }
+        }
+    }
+
+    func setLidMode(_ on: Bool) {
+        lidBusy = true
+        DispatchQueue.main.async {  // let the click finish before the modal admin dialog
+            self.message = LidMode.set(on: on)
+            self.lidBusy = false
+            self.refresh()
         }
     }
 
@@ -382,37 +468,68 @@ enum MenuIcon {
 
 // MARK: - UI
 
-struct SectionLabel: View {
-    let text: String
-    var body: some View {
-        Text(text.uppercased())
-            .font(.caption.weight(.medium))
-            .tracking(1)
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 16)
-            .padding(.top, 12)
-            .padding(.bottom, 4)
-    }
+/// macOS 14 ignores `ignoringOtherApps`; its cooperative `activate()` is the one that works there.
+@MainActor func activateApp() {
+    if #available(macOS 14, *) { NSApp.activate() } else { NSApp.activate(ignoringOtherApps: true) }
 }
 
+/// The menu bar panel answers one question: is something keeping the Mac awake, and what?
+/// Everything set once (agents, idle timeout, login, lid-closed mode) lives in SettingsView.
 struct PanelView: View {
     @EnvironmentObject var model: Model
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
             Divider()
-            locksSection
-            keepAwakeSection
-            agentsSection
-            settingsSection
-            footer
+            if awake {
+                ForEach(model.locks) { lock in
+                    HStack {
+                        Text(lock.title)
+                        Text(lock.detail).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                        Spacer()
+                        Text(Lock.pretty(lock.elapsed)).monospacedDigit().foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 4)
+                }
+                .padding(.top, 8)
+            }
+            HStack(spacing: 8) {
+                Menu("Keep Awake For") {
+                    ForEach(Self.holdChoices, id: \.1) { choice in
+                        Button(choice.0) { model.hold(minutes: choice.1) }
+                    }
+                }
+                .fixedSize()
+                Spacer()
+                Button("Let Mac Sleep Now") { model.sleepNow() }
+                    .disabled(!awake)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            Divider()
+            HStack {
+                Button("Settings…") {
+                    openWindow(id: "settings")
+                    activateApp()  // menu-bar-only app: bring the window forward; the panel closes as it loses key
+                }
+                .keyboardShortcut(",")
+                Spacer()
+                Button("Quit") { NSApp.terminate(nil) }.keyboardShortcut("q")
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
         }
         .frame(width: 340)
         .onAppear { model.refresh() }
     }
 
     private var awake: Bool { !model.locks.isEmpty }
+
+    private static let holdChoices: [(String, Int)] =
+        [("30 Minutes", 30), ("1 Hour", 60), ("2 Hours", 120), ("4 Hours", 240), ("8 Hours", 480)]
 
     private var header: some View {
         HStack(spacing: 12) {
@@ -421,7 +538,7 @@ struct PanelView: View {
                 .frame(width: 40, height: 40)
                 .saturation(awake ? 1 : 0)
                 .opacity(awake ? 1 : 0.6)
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(awake ? "Mac is staying awake" : "Mac sleeps normally").font(.headline)
                 Text(subtitle).font(.caption).foregroundStyle(.secondary)
             }
@@ -429,122 +546,89 @@ struct PanelView: View {
         .padding(16)
     }
 
+    /// The idle rule only applies to agent locks; a manual hold ends on its own timer.
     private var subtitle: String {
-        let n = model.locks.count
-        return awake ? "\(n) lock\(n == 1 ? "" : "s") held · released after \(model.idleMinutes) min idle"
-                     : "NoDoze takes a lock when an agent starts working"
+        if model.locks.contains(where: { $0.agent != "manual" }) {
+            return "Released after \(model.idleMinutes) min with no activity"
+        }
+        return awake ? "Until the hold ends or you let it sleep" : "No agent is working"
     }
+}
 
-    @ViewBuilder private var locksSection: some View {
-        if awake {
-            SectionLabel(text: "Keeping awake for")
-            ForEach(model.locks) { lock in
-                HStack {
-                    Text(lock.title)
-                    Spacer()
-                    Text(lock.elapsed).monospacedDigit().foregroundStyle(.secondary)
+struct SettingsView: View {
+    @EnvironmentObject var model: Model
+    @State private var showLidDetails = false
+
+    var body: some View {
+        Form {
+            Section {
+                AgentRow(name: "Claude Code", status: model.claudePluginInstalled ? "Installed" : "Not installed",
+                         button: model.claudeBusy ? "Working…" : (model.claudePluginInstalled ? "Uninstall" : "Install"),
+                         note: "Terminal and the Claude app's Code tab.") {
+                    model.setClaudePlugin(installed: !model.claudePluginInstalled)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 4)
+                .disabled(model.claudeBusy)
+                ForEach(Agent.all) { a in
+                    let on = model.connected[a.id] == true
+                    AgentRow(name: a.name, status: on ? "Connected" : "Not connected",
+                             button: on ? "Disconnect" : "Connect",
+                             note: a.id == "codex" && on ? "Codex runs new hooks only after you approve them: type /hooks in codex." : nil) {
+                        model.toggle(a)
+                    }
+                }
+            } header: {
+                Text("Agents")
+            } footer: {
+                Text("Claude app chat and Cowork have no hooks. Use Keep Awake For in the menu bar panel.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section("General") {
+                Picker("Release after idle", selection: $model.idleMinutes) {
+                    ForEach([5, 15, 30, 60], id: \.self) { m in Text("\(m) min").tag(m) }
+                }
+                Toggle("Open at login", isOn: Binding(get: { model.openAtLogin }, set: { model.setOpenAtLogin($0) }))
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle("Lid-closed mode", isOn: Binding(get: { model.lidMode }, set: { model.setLidMode($0) }))
+                        .disabled(model.lidBusy)
+                    Text("Keeps agents working with the lid closed. Asks for your admin password.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                DisclosureGroup("How it protects your Mac", isExpanded: $showLidDetails) {
+                    Text("Turns off below 20% battery, in Low Power Mode, or when the Mac is hot. Sleep comes back as soon as no agent is working. A closed laptop cools poorly: don't run long tasks in a bag.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            if let msg = model.message {
+                Section {
+                    Text(msg).font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
-    }
-
-    private static let holdChoices: [(String, Int)] =
-        [("30 minutes", 30), ("1 hour", 60), ("2 hours", 120), ("4 hours", 240), ("8 hours", 480)]
-
-    @ViewBuilder private var keepAwakeSection: some View {
-        SectionLabel(text: "Keep awake")
-        HStack(spacing: 8) {
-            Menu("Keep Awake For…") {
-                ForEach(Self.holdChoices, id: \.1) { choice in
-                    Button(choice.0) { model.hold(minutes: choice.1) }
-                }
-            }
-            .fixedSize()
-            Spacer()
-            Button("Let Mac Sleep Now") { model.sleepNow() }
-                .disabled(!awake)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 4)
-    }
-
-    @ViewBuilder private var agentsSection: some View {
-        SectionLabel(text: "Agents")
-        AgentRow(name: "Claude Code",
-                 caption: model.claudePluginInstalled ? "Installed · terminal and Claude app Code tab"
-                                                      : "Terminal and Claude app Code tab",
-                 on: model.claudePluginInstalled,
-                 buttonTitle: model.claudeBusy ? "Working…" : (model.claudePluginInstalled ? "Uninstall" : "Install")) {
-            model.setClaudePlugin(installed: !model.claudePluginInstalled)
-        }
-        .disabled(model.claudeBusy)
-        ForEach(Agent.all) { a in
-            let on = model.connected[a.id] == true
-            AgentRow(name: a.name, caption: on ? "Connected" : "Not connected", on: on,
-                     buttonTitle: on ? "Disconnect" : "Connect") { model.toggle(a) }
-        }
-        AgentRow(name: "Claude app chat & Cowork", caption: "No hooks to connect · use Keep Awake For…",
-                 on: false, buttonTitle: nil) {}
-    }
-
-    @ViewBuilder private var settingsSection: some View {
-        SectionLabel(text: "Settings")
-        Picker("Release after idle", selection: $model.idleMinutes) {
-            ForEach([5, 15, 30, 60], id: \.self) { m in Text("\(m) min").tag(m) }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 4)
-        Toggle("Open at Login", isOn: Binding(get: { model.openAtLogin }, set: { model.setOpenAtLogin($0) }))
-            .padding(.horizontal, 16)
-            .padding(.vertical, 4)
-    }
-
-    @ViewBuilder private var footer: some View {
-        if let msg = model.message {
-            Text(msg)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-        }
-        Divider().padding(.top, 12)
-        HStack {
-            Text("Lid closed? Use clamshell mode: power + external display.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Spacer()
-            Button("Quit") { NSApp.terminate(nil) }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        .formStyle(.grouped)
+        .frame(width: 480, height: 540)
+        .onAppear { model.refresh() }
     }
 }
 
 struct AgentRow: View {
     let name: String
-    let caption: String
-    let on: Bool
-    let buttonTitle: String?
+    let status: String
+    let button: String
+    var note: String?
     let action: () -> Void
 
     var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                .foregroundStyle(on ? Color.green : Color.secondary)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(name)
-                Text(caption).font(.caption).foregroundStyle(.secondary)
+        LabeledContent {
+            HStack(spacing: 10) {
+                Text(status).foregroundStyle(.secondary)
+                Button(button, action: action).controlSize(.small)
             }
-            Spacer()
-            if let buttonTitle {
-                Button(buttonTitle, action: action).controlSize(.small)
-            }
+        } label: {
+            Text(name)
+            if let note { Text(note) }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 4)
     }
 }
 
@@ -558,6 +642,11 @@ struct NoDozeApp: App {
             Image(nsImage: model.locks.isEmpty ? MenuIcon.idle : MenuIcon.awake)
         }
         .menuBarExtraStyle(.window)
+
+        Window("NoDoze Settings", id: "settings") {
+            SettingsView().environmentObject(model)
+        }
+        .windowResizability(.contentSize)
     }
 }
 
@@ -576,7 +665,7 @@ enum Entry {
 }
 
 enum SelfTest {
-    /// Dev aid: renders the panel offscreen to a PNG so the layout can be checked without clicking the menu bar.
+    /// Dev aid: renders the panel (or, for a path containing "settings", the Settings window) offscreen to a PNG so the layout can be checked without clicking the menu bar.
     @MainActor static func snapshot(to path: String) {
         _ = NSApplication.shared
         if path.contains("menu") {  // both menu bar glyphs at 1x and 4x, on light and dark strips
@@ -598,7 +687,8 @@ enum SelfTest {
             return
         }
         let dark = path.contains("dark")
-        let view = NSHostingView(rootView: PanelView().environmentObject(Model())
+        let root = path.contains("settings") ? AnyView(SettingsView()) : AnyView(PanelView())
+        let view = NSHostingView(rootView: root.environmentObject(Model())
             .background(Color(nsColor: .windowBackgroundColor)))
         view.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         view.frame.size = view.fittingSize
@@ -676,6 +766,24 @@ enum SelfTest {
         check((try? String(contentsOf: agy.file, encoding: .utf8)) == jsonc, "left unparseable file untouched")
         try! #"{"hooks":[1,2]}"#.write(to: codex.file, atomically: true, encoding: .utf8)
         check((try? HookFile.connect(codex)) == nil, "refused odd hooks shape")
+
+        // Lid-closed mode: the sudoers rule allows exactly two pmset commands, and odd usernames are refused.
+        check(LidMode.sudoersLine("dhruv") == "dhruv ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1",
+              "sudoers line")
+        check(LidMode.sudoersLine("a b") == nil && LidMode.sudoersLine("x'; rm -rf /") == nil && LidMode.sudoersLine("") == nil,
+              "refused unsafe usernames")
+        check(LidMode.script(on: true, user: "dhruv")?.contains("visudo -cf") == true, "install checks with visudo")
+
+        // Locks that would look the same get numbers; distinct folders don't.
+        let n = Lock.numbered([Lock(agent: "claude", session: "a", elapsed: "", folder: "x"),
+                               Lock(agent: "claude", session: "b", elapsed: "", folder: "y"),
+                               Lock(agent: "claude", session: "c", elapsed: "", folder: "x"),
+                               Lock(agent: "codex", session: "d", elapsed: "")]).map(\.detail)
+        check(n == ["x #1", "y", "x #2", ""], "lock details")
+
+        // Lock times read as durations, not clocks.
+        check(Lock.pretty("00:07") == "< 1 min" && Lock.pretty("12:30") == "12 min", "minutes")
+        check(Lock.pretty("01:05:00") == "1 hr 5 min" && Lock.pretty("1-02:00:00") == "26 hr", "hours and days")
 
         print(failures == 0 ? "PASS: app self-test" : "\(failures) failure(s)")
         return failures == 0 ? 0 : 1

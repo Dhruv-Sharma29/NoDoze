@@ -84,6 +84,36 @@ The hook scripts embedded in `HookInstaller.swift` (lines 32 and 46 of the gener
 
 `ClaudeHookMonitor.swift:122` checks liveness with `kill(pid, 0)`. A reused pid would read as alive, but the 300 s stale-heartbeat check bounds that, and nothing is ever killed. It's noted here only because NoDoze *does* kill pids, which is why it has the `is_ours` guard.
 
+## Lid-closed mode *(opt-in, 2026-12-07)*
+
+Off by default. Turning it on adds one privilege, and this section is the whole of it.
+
+**What's installed:** `/etc/sudoers.d/nodoze`, mode 0440, owned by root:
+
+```text
+<user> ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1
+```
+
+sudo matches the command *and* its arguments, so this allows those two commands and nothing else. `/usr/bin/pmset` is on the sealed system volume, so it can't be swapped the way the original's home-folder script could (S1).
+
+**How it's installed:** the app runs one root shell behind the macOS admin dialog (`osascript … with administrator privileges`):
+- The username must match `^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$`, or nothing is installed.
+- The rule is written by root to a `mktemp` file inside `/etc/sudoers.d/`, which only root can write. sudo ignores file names containing a dot, so the half-written file is never read. This avoids the original's `/tmp` race (S3).
+- `visudo -cf` checks it. Only a file that passes is moved to `/etc/sudoers.d/nodoze`.
+- Turning the mode off removes the file and runs `pmset -a disablesleep 0`.
+
+**What it allows anything running as you to do:** turn system sleep off or on, with no password. That's a nuisance (a Mac that won't sleep, or one that sleeps mid-task), not an escalation: no other command, file or argument.
+
+**What can still go wrong (S2 again, narrowed):** `disablesleep` is a system setting. It outlives the process that set it. NoDoze bounds it this way:
+- Every `start` and `stop` hook sets it to what the locks call for.
+- A guard (`nodoze.sh lid-guard`) re-checks every 30 s and exits once it has turned sleep back on.
+- The app re-checks every 5 s while the mode is on, and at launch.
+- Power checks turn it off below 20% battery, in Low Power Mode, and when `pmset -g therm` reports a warning level or a CPU speed limit under 100. The thermal fields are matched from pmset's output format; a real thermal event hasn't been observed on the test Mac **[verify]**.
+
+**Gap:** if the guard is killed while the app isn't running, or the Mac loses power while it's on, `disablesleep` can stay set until the next hook or app launch. `sudo pmset -a disablesleep 0` clears it by hand.
+
+**Heat:** NoDoze can't see whether the Mac is in a bag. The thermal check reacts once macOS reports throttling, not before.
+
 ## Residual risk
 
 | Risk | Bound | Where |

@@ -31,19 +31,19 @@ What's wanted is narrow: **awake exactly while an agent is working, and asleep o
 - A menu bar app: status, holds, idle timeout, connecting agents.
 
 ### Out (deliberately)
-- **Lid-closed operation without an external display.** It needs `pmset disablesleep`, which needs root, and it stops a closed laptop from cooling. Clamshell mode (power plus an external display) already keeps a closed Mac awake with no privilege ([08](08-implementation-notes.md) § 2).
-- **Anything that needs root, a privileged helper or a sudoers entry.** This is the project's main constraint, not a temporary gap.
+- **Root by default.** The default install needs no root, privileged helper or sudoers entry. This is the project's main constraint.
+- **The one exception, opt-in:** lid-closed mode on battery (added 2026-12-07, [08](08-implementation-notes.md) § 12). It needs `pmset disablesleep`, so it installs a sudoers rule for exactly that command, and only when you turn it on. Clamshell mode (power plus an external display) still needs no privilege.
 - **Editing shell profiles, or typing into the agent.** The original's auto-resume does both. Out.
 - **Preventing display sleep.** The screen can turn off; only system idle sleep is held (`caffeinate -i`, not `-d`).
 - **Cost tracking.** The original estimates API spend from session logs. It's unrelated to keeping the Mac awake.
 - **Linux and Windows.** `caffeinate` and its `-w` and `-t` behaviour are what make the design simple.
 
 ### Why this scoping holds up
-Every narrowing serves one rule: **every lock MUST have an end that doesn't depend on NoDoze running correctly later.** Root-level settings like `disablesleep` persist past a crash. A `caffeinate` process does not. One small script with no daemon and no shared state beyond pid files leaves nothing to fail into the "stuck awake" state.
+Every narrowing serves one rule: **every lock MUST have an end that doesn't depend on NoDoze running correctly later.** Root-level settings like `disablesleep` persist past a crash. A `caffeinate` process does not. Lid-closed mode is the one place this rule is relaxed, with a guard process and the app as the backstop, and only if you turn it on. One small script with no daemon and no shared state beyond pid files leaves nothing to fail into the "stuck awake" state.
 
 ## Non-goals
 
-- Matching the original feature for feature. Lid-closed mode and cost tracking are dropped on purpose.
+- Matching the original feature for feature. Cost tracking is dropped on purpose. Lid-closed mode came back later as an opt-in, with a much narrower privilege.
 - Supporting every agent. An agent without hooks gets manual holds, not process-watching heuristics ([08](08-implementation-notes.md) § 6).
 - Notarized distribution. It's a build-it-yourself tool for now ([06](06-roadmap.md)).
 
